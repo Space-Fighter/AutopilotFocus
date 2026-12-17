@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutopilotFocus mascot sketches</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #eef0f3; color: #1b2130; font: 500 15px/1.45 "Nunito", "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+  h2 { margin: 0; font-size: 18px; font-weight: 800; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 24px; }
+  figure { margin: 0; min-width: 0; }
+  figure svg { display: block; width: 100%; height: auto; background: #2b3448; border-radius: 24px; }
+  figcaption { padding: 12px 4px 0; }
+  .poses { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  button { min-height: 40px; padding: 0 14px; border: 2px solid #7a8494; border-radius: 12px; background: #fff; color: inherit; font: inherit; font-weight: 700; cursor: pointer; transition: scale 150ms ease-out; }
+  button[aria-pressed="true"] { background: #2b3448; border-color: #2b3448; color: #fff; }
+  button:focus-visible { outline: 3px solid #e0542f; outline-offset: 2px; }
+  .parts { margin: 0; color: #4d5666; font-size: 13px; overflow-wrap: anywhere; }
+  #farm { margin-bottom: 32px; }
+  #farm p { margin: 0; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 24px; }
+  .fields svg { display: block; width: 100%; height: auto; background: #2b3448; border-radius: 24px; }
+  .fields [data-part] { transition: none !important; }
+  .joints circle { fill: #fff; stroke: #e0184f; stroke-width: 2.5; }
+  svg:not(.show-joints) .joints { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    svg.live [data-part] { transition: none !important; }
+    button:active { scale: 0.96; }
+    [data-part] { transition: transform 450ms cubic-bezier(0.2, 0, 0, 1), opacity 250ms ease-out; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mascot sketches</h1>
+  <button id="joints" aria-pressed="false">Show joints</button>
+</header>
+<section id="farm">
+  <h2>The farm on Earth</h2>
+  <p>Pond, barn and animals land in a new random spot each time.</p>
+  <div class="poses"><button id="shuffle">Shuffle</button><button id="scare" aria-pressed="false">UFO is here!</button></div>
+  <div class="fields"></div>
+</section>
+<main id="sheet"></main>
+
+<script src="farm.js"></script>
+<script>
+// Every movable piece is <g data-part="name" data-pivot="x y">. Nesting = the skeleton:
+// turning armL also carries forearmL. Limbs are drawn hanging straight down; poses turn them.
+const INK = "#12141f";
+// off = hidden until a pose asks for it.
+const part = (name, x, y, body, off) => `<g data-part="${name}" data-pivot="${x} ${y}"${off ? " data-off" : ""}>${body}</g>`;
+const line = (x1, y1, x2, y2, color, w) =>
+  `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`;
+// Inked shape: flat fill + dark outline. detail = thin interior line.
+const shape = (d, fill, w = 4) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const detail = (d, w = 2.2, color = INK) => `<path d="${d}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+let uid = 0;
+
+// Limb segment from (x,y1) down to (x,y2). The next segment goes between the ink and the color,
+// so the outline stays continuous across the joint at any angle.
+const limb = (x, y1, y2, w, color, shade, next) => `${line(x, y1, x, y2, INK, w + 7)}${next}
+  ${line(x, y1, x, y2, color, w)}${line(x + w * .28, y1 + 2, x + w * .28, y2, shade, w * .36)}`;
+
+/* ---------- alien: plain comic-strip green man. Flat color, thin line, black eyes, no face otherwise ---------- */
+const SKIN = "#6abf2c", SKIN_D = "#4c9a1f", LINE = "#14290c";
+const skinShape = d => `<path d="${d}" fill="${SKIN}" stroke="${LINE}" stroke-width="3" stroke-linejoin="round"/>`;
+// Noodle limb: one flat color, thin line, no visible joint.
+const noodle = (x, y1, y2, w, next) => `${line(x, y1, x, y2, LINE, w + 5.5)}${next}${line(x, y1, x, y2, SKIN, w)}`;
+const alienEye = (side, d) => {
+  const X = n => 150 + d * n, id = `eye${uid++}`;
+  const almond = `M${X(45)} 78C${X(30)} 72 ${X(9)} 87 ${X(7)} 106C${X(7)} 114 ${X(16)} 115 ${X(26)} 110C${X(39)} 103 ${X(49)} 88 ${X(45)} 78z`;
+  return part(`eye${side}`, X(27), 94, `
+    <clipPath id="${id}"><path d="${almond}"/></clipPath>
+    <path d="${almond}" fill="#0a0b0d"/>
+    <g clip-path="url(#${id})">${part(`lid${side}`, X(27), 66, `<path d="M${X(0)} 40H${X(60)}V66L${X(0)} 78z" fill="${SKIN_D}"/>${detail(`M${X(60)} 66L${X(0)} 78`, 3, LINE)}`)}</g>
+    <path d="${almond}" stroke="${LINE}" stroke-width="2"/>`);
+};
+const alienHead = () => part("head", 150, 146, `
+  ${skinShape("M132 153C132 146 130 141 124 136C104 120 94 100 94 78C94 46 118 24 150 24S206 46 206 78C206 100 196 120 176 136C170 141 168 146 168 153")}
+  <path d="M178 32C212 56 210 108 172 136C192 108 198 66 178 32z" fill="${SKIN_D}" opacity=".55"/>
+  <path d="M133.500 148h33v10h-33z" fill="${SKIN}"/>
+  ${alienEye("L", -1)}${alienEye("R", 1)}
+  ${part("mouth", 150, 126, detail("M139 124q11 8 22 0", 3, LINE))}
+  ${part("mouthOpen", 150, 127, `<ellipse cx="150" cy="127" rx="9" ry="8" fill="#0a0b0d"/><path d="M144 131q6-5 12 0-6 5-12 0z" fill="#d0574f"/>`, true)}`);
+
+const alienArm = (s, x) => { const o = s === "L" ? -1 : 1;
+  const hand = (c, w) => `<ellipse cx="${x}" cy="223" rx="9.5" ry="12" fill="${c}" stroke="${c}" stroke-width="${w}"/><path d="M${x - o * 6} 219l${-o * 6} 7" stroke="${c}" stroke-width="${6 + w}" stroke-linecap="round"/>`;
+  return part(`arm${s}`, x, 172, noodle(x, 172, 191, 16, part(`forearm${s}`, x, 193, noodle(x, 193, 213, 16, part(`hand${s}`, x, 215, hand(LINE, 5) + hand(SKIN, 0))))))
+    + `<circle cx="${x - o * 8}" cy="174" r="9.500" fill="${SKIN}"/>`; }; // hides the shoulder line so the arm grows out of the body
+const alienLeg = (s, x, d) => part(`leg${s}`, x, 238, noodle(x, 238, 254, 20,
+  part(`shin${s}`, x, 256, noodle(x, 256, 268, 19,
+    part(`foot${s}`, x, 274, `<g transform="translate(0 -28)">${skinShape(`M${x - d * 9.5} 298H${x + d * 9.5}q${d * 4} 5 ${d * 13} 9q${d * 6} 10 ${-d * 4} 10H${x - d * 8}q${-d * 4}-9 ${-d * .5}-19z`)}<path d="M${x - 8.5} 290h17v11h-17z" fill="${SKIN}"/></g>`)))));
+const alienBody = () => `${skinShape("M132 151C131 160 120 161 115 170C108 186 108 202 109 216C111 242 128 253 150 253S189 242 191 216C192 202 192 186 185 170C180 160 169 160 168 151z")}
+  <path d="M176 164C186 190 186 232 162 251C182 248 189 236 189 214C190 196 188 172 176 164z" fill="${SKIN_D}" opacity=".55"/>`;
+const alien = () => `<g transform="translate(0 28)">${part("body", 150, 238, `
+  ${alienLeg("L", 130, -1)}${alienLeg("R", 170, 1)}${alienBody()}
+  ${alienHead()}${alienArm("L", 121)}${alienArm("R", 179)}`)}</g>`;
+
+/* ---------- UFO ---------- */
+const light = (n, x, y) => part(`light${n}`, x, y, `<ellipse cx="${x}" cy="${y}" rx="15" ry="10" fill="#ffc24d" opacity=".28"/><ellipse cx="${x}" cy="${y}" rx="8" ry="5.500" fill="#ffc24d" stroke="${INK}" stroke-width="3"/><path d="M${x - 3} ${y - 1.5}h3" stroke="#fff3cf" stroke-width="2" stroke-linecap="round"/>`);
+const ufo = () => `
+  <linearGradient id="beamFade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8ff7a" stop-opacity=".95"/><stop offset="1" stop-color="#b9ee5a" stop-opacity=".12"/></linearGradient>
+  ${part("beam", 150, 182, `<path d="M122 178h56l52 146H70z" fill="url(#beamFade)" opacity=".6"/><path d="M134 178h32l28 146h-88z" fill="url(#beamFade)" opacity=".7"/>
+    ${part("beamRings", 150, 250, `<path d="M106 224q44 13 88 0M93 260q57 16 114 0M81 296q69 19 138 0" stroke="#efffc4" stroke-width="3" stroke-linecap="round" opacity=".7"/>`)}`)}
+  ${part("ship", 150, 150, `
+    ${part("domeBack", 150, 124, `<path d="M96 126C96 46 204 46 204 126z" fill="#24384a"/>`)}
+    ${part("pilot", 150, 128, `<g transform="translate(90 58) scale(.4)"><g>${alienBody()}</g>${alienHead()}${alienArm("L", 122)}${alienArm("R", 178)}</g>`)}
+    ${part("dome", 204, 124, `<path d="M96 126C96 46 204 46 204 126z" fill="#8fd6c2" opacity=".2"/><path d="M96 126C96 46 204 46 204 126" stroke="${INK}" stroke-width="4"/><path d="M107 106C111 90 119 80 130 74M104 117v-1" stroke="#e9fff7" stroke-width="4.500" stroke-linecap="round" opacity=".85"/>`)}
+    ${part("emitter", 150, 178, shape("M112 168h76l-12 18q-26 7-52 0z", "#39424f") + `<path d="M126 182q24 6 48 0" stroke="#d8ff7a" stroke-width="4" stroke-linecap="round"/>`)}
+    ${shape("M14 146C40 160 94 166 150 166S260 160 286 146C274 166 220 178 150 178S26 166 14 146z", "#4c5664")}
+    ${shape("M14 146C30 128 92 116 150 116S270 128 286 146C268 160 212 166 150 166S32 160 14 146z", "#8b97a3")}
+    <path d="M20 145C40 130 96 119 150 119C176 119 206 122 230 127C180 124 100 130 20 145z" fill="#c3ccd2"/>
+    ${detail("M66 131L52 154M108 123L102 163M192 123L198 163M234 131L248 154", 2, "#5d6875")}
+    ${shape("M88 121C90 110 210 110 212 121C210 131 90 131 88 121z", "#39424f", 3.5)}
+    <path d="M90 119.500C96 127 204 127 210 119.500C208 131 92 131 90 119.500z" fill="#6d7885"/>
+    ${light(1, 44, 148)}${light(2, 94, 154)}${light(3, 150, 156)}${light(4, 206, 154)}${light(5, 256, 148)}`)}`;
+
+/* ---------- astronaut riding the rocket ---------- */
+const RINK = "#2a1522", CREAM = "#fdf3e1", CREAM_D = "#dcbfae", ORANGE = "#f58b20", ORANGE_D = "#d4650f";
+const RED = "#ee3a2c", RED_D = "#b52222", BLUE = "#2f7ff0", BLUE_D = "#174dae";
+const ink = (d, fill, w = 4) => `<path d="${d}" fill="${fill}" stroke="${RINK}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const mark = (d, w = 2.5, c = RINK) => detail(d, w, c);
+// Limb segment between any two points; the next segment sits between outline and color.
+// cuff = also ink the far end, for a sleeve or trouser edge.
+const seg = (x1, y1, x2, y2, w, c, next = "", cuff) => {
+  const a = Math.atan2(y2 - y1, x2 - x1), q = w / 2 + 2, dx = q * Math.sin(a), dy = -q * Math.cos(a);
+  return `${line(x1, y1, x2, y2, RINK, w + 8)}${next}${line(x1, y1, x2, y2, c, w)}${cuff ? mark(`M${x2 + dx} ${y2 + dy}A${q} ${q} 0 0 1 ${x2 - dx} ${y2 - dy}`, 4) : ""}`;
+};
+
+// Drawn flat (nose to the right), then tilted to climb.
+const TILT = "rotate(-28 165 215)";
+const HULL = "M96 186C130 166 182 161 216 176C244 188 264 202 277 215C264 228 244 242 216 254C182 269 130 264 96 244C91 226 91 204 96 186z";
+const rocketBack = () => `
+  ${part("flame", 74, 215, `${ink("M76 196C52 190 40 196 26 190C32 198 34 200 36 204C20 204 4 210 -8 222C10 224 22 228 34 236C32 240 30 244 26 250C44 246 56 240 76 234z", "#f7941d")}
+    ${part("flameCore", 74, 215, `<path d="M74 203C54 200 44 206 34 211C26 213 18 217 10 221C26 221 38 225 48 231C56 232 66 230 74 227z" fill="#ffd21f"/>`)}`)}
+  ${part("finTop", 124, 178, `${ink("M134 172C112 168 94 152 70 146C66 160 78 182 98 194z", RED)}<path d="M98 192C82 182 70 164 71 150C82 168 100 180 124 182z" fill="${RED_D}"/>`)}
+  ${part("finBottom", 130, 254, `${ink("M112 248C104 268 94 280 78 290C76 298 82 300 88 299C116 298 142 284 154 262z", RED)}<path d="M84 297C112 294 136 280 150 263L138 260C124 278 106 290 84 297z" fill="${RED_D}"/>`)}
+  ${part("nozzle", 90, 215, `${ink("M70 196C66 208 66 222 70 234L84 238V192z", CREAM)}<path d="M69 224L82 228V236L71 233z" fill="${CREAM_D}"/>${ink("M82 190H98V240H82C78 226 78 204 82 190z", BLUE_D)}${mark("M90 192C87 206 87 224 90 238")}`)}`;
+const rocketFront = () => `
+  <clipPath id="hull"><path d="${HULL}"/></clipPath>
+  <g clip-path="url(#hull)">
+    <path d="${HULL}" fill="${CREAM}"/><path d="M90 236C150 256 220 246 280 212V280H90z" fill="${CREAM_D}"/>
+    <path d="M230 160C240 196 240 234 230 270H290V160z" fill="${RED}"/><path d="M236 240C252 234 266 225 280 212V270H228z" fill="${RED_D}"/>
+    <path d="M214 160C224 196 224 234 214 270H230C240 234 240 196 230 160z" fill="${BLUE}"/><path d="M219 246L235 240L230 270H213z" fill="${BLUE_D}"/>
+    <path d="M88 160H110C104 196 104 234 110 270H88z" fill="${BLUE}"/><path d="M88 234L107 240L110 270H88z" fill="${BLUE_D}"/>
+    ${mark("M110 160C104 196 104 234 110 270M214 160C224 196 224 234 214 270M230 160C240 196 240 234 230 270", 3.5)}
+    <path d="M120 180C140 172 168 169 190 171" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <path d="${HULL}" stroke="${RINK}" stroke-width="4" stroke-linejoin="round"/>
+  ${part("window", 188, 218, `<circle cx="188" cy="218" r="25" fill="${RED}" stroke="${RINK}" stroke-width="4"/><circle cx="188" cy="218" r="17" fill="${CREAM}" stroke="${RINK}" stroke-width="3"/><circle cx="188" cy="218" r="11" fill="${BLUE}" stroke="${RINK}" stroke-width="3"/><circle cx="185" cy="214" r="3" fill="#fff"/><circle cx="191" cy="218" r="1.600" fill="#fff"/>`)}
+  ${mark("M132 248l5 1M141 250l4 0M256 203l5 5", 2.5)}`;
+
+// Same lengths and widths as nearArm, so both arms read as one pair.
+const farArm = () => part("armFar", 168, 155, seg(168, 155, 185, 149, 23, ORANGE_D,
+  part("forearmFar", 188, 147, seg(191, 146, 202, 137, 20, CREAM, part("handFar", 204, 135, `
+    ${[RINK, CREAM].map((c, i) => `<path d="M205 128L203 121M212 127L214 119M217 132L223 126M202 134L197 130" stroke="${c}" stroke-width="${i ? 8 : 16}" stroke-linecap="round"/><circle cx="209" cy="132" r="${i ? 10.5 : 14.5}" fill="${c}"/>`).join("")}${mark("M208 125l1 4M214 127l-2 3", 2)}`))), true));
+const nearArm = () => part("armNear", 121, 166, seg(121, 166, 137, 174, 23, ORANGE,
+  part("forearmNear", 140, 176, `${seg(143, 178, 157, 181, 20, CREAM)}${part("handNear", 160, 181, `<g transform="translate(-16 -3)">${ink("M172 172C184 168 198 174 198 180C202 184 200 189 197 190C196 196 188 198 178 196C170 194 168 180 172 172z", CREAM)}<path d="M170 176h8v17h-8z" fill="${CREAM}"/>${mark("M197 180q-6-1-10 1M196 190q-5-2-9-1")}</g>`)}<path d="M146 187Q156 191 168 191" stroke="${CREAM_D}" stroke-width="4" stroke-linecap="round"/>`), true)
+  + part("patch", 128, 168, `<g transform="translate(-3 -1) rotate(26 128 168)">${ink("M119 161h17v14h-17z", CREAM, 3)}${mark("M124 165v6M130 165v6", 2.5)}</g>`));
+const nearLeg = () => part("legNear", 124, 200, seg(124, 200, 144, 207, 29, ORANGE,
+  part("shinNear", 147, 210, seg(147, 213, 146, 223, 23, CREAM, part("footNear", 147, 227, `<g transform="translate(-8 -13)">
+    ${ink("M142 232H168C170 240 184 242 184 254C184 262 176 263 168 261L146 254C140 252 140 242 142 232z", CREAM)}<path d="M143 246C154 252 168 258 182 256C180 261 174 261 168 259L147 252C144 251 143 249 143 246z" fill="${CREAM_D}"/><path d="M144.500 226h21.500v10h-21.500z" fill="${CREAM}"/></g>`))), true)
+  + part("kneePatch", 148, 208, `<g transform="translate(-8 -3) rotate(18 148 209)">${ink("M137 203q11-4 22 0v11q-11 4-22 0z", CREAM, 3)}${mark("M142 207h12M142 211h12", 2)}</g>`));
+
+const helmet = () => part("head", 140, 148, `
+  ${part("earL", 76, 92, ink("M84 70C66 70 62 84 64 96C66 112 74 116 84 114z", CREAM_D))}${part("earR", 206, 92, ink("M198 70C214 72 218 84 216 96C214 110 206 116 198 114z", CREAM_D))}
+  ${ink("M141 22C184 22 208 52 208 88C208 126 180 152 141 152S72 126 72 88C72 52 98 22 141 22z", CREAM)}
+  <path d="M74 98C80 128 108 142 142 142S200 126 206 98C204 130 178 150 141 150S78 130 74 98z" fill="${CREAM_D}"/>
+  <path d="M88 60C98 38 118 28 141 28S186 40 196 62C184 46 164 38 141 38S100 46 88 60z" fill="#fff"/>
+  ${mark("M94 46l7-6M106 36h.1", 3.5)}
+  ${ink("M144 50C178 50 196 66 196 92C196 120 174 137 144 137S92 120 92 92C92 66 110 50 144 50z", CREAM, 3.5)}
+  ${part("visor", 144, 94, `${ink("M144 57C172 57 189 71 189 93C189 116 170 130 144 130S99 116 99 93C99 71 116 57 144 57z", "#3d1a33", 3.5)}
+    <path d="M101 96C112 116 172 118 187 98C185 116 168 128 144 128S103 116 101 96z" fill="#2b1025"/>
+    ${part("glint", 172, 80, `<ellipse cx="172" cy="78" rx="6" ry="9.500" fill="#fff"/><circle cx="172" cy="96" r="3.800" fill="#fff"/>`)}
+    <path d="M110 110C115 117 122 121 130 123M136 124.500h1" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>`)}
+  ${ink("M80 64C90 72 92 112 84 124C76 116 72 104 72 90S74 70 80 64zM202 64C192 72 190 112 198 124C206 116 209 104 209 90S208 70 202 64z", CREAM, 3.5)}`);
+
+const torso = () => `
+  ${part("backpack", 100, 176, `${ink("M108 136H92C76 138 70 152 70 170V198C70 208 78 212 88 212H110z", CREAM)}<path d="M72 190C82 198 96 200 108 200V210H88C78 210 72 206 72 198z" fill="${CREAM_D}"/>${ink("M86 154C94 154 97 161 97 169S94 184 86 184S76 177 76 169S78 154 86 154z", "#1f8a80", 3)}${mark("M81 164h10M81 173h10", 2.5)}`)}
+  ${ink("M112 142C100 162 98 194 108 208C120 220 152 218 162 200C170 184 170 158 166 142z", ORANGE)}
+  <path d="M104 196C118 208 150 206 163 190C162 206 148 214 132 214C114 214 108 208 104 196z" fill="${ORANGE_D}"/>
+  ${ink("M144 152h20v15h-20z", CREAM, 3)}${part("chestLight", 154, 159, `<circle cx="154" cy="159.500" r="4" fill="#1f8a80" stroke="${RINK}" stroke-width="2"/>`)}
+`;
+
+// Speed lines live outside the ride so they can stream past it.
+const streaks = [[70, 60, 34], [118, 250, 22], [40, 150, 26], [270, 110, 30], [318, 230, 24], [165, 40, 18]];
+const rocketRide = () => `<g transform="${TILT}">${streaks.map(([y, x, w], i) => part(`streak${i + 1}`, 0, 0, `<path d="M${x} ${y}h${w}" stroke="#8fa3c4" stroke-width="4" stroke-linecap="round"/>`)).join("")}</g>
+  ${part("ride", 165, 205, `
+    <g transform="${TILT}">${rocketBack()}</g>
+    ${part("rider", 124, 200, farArm())}
+    <g transform="${TILT}">${rocketFront()}</g>
+    ${part("rider", 124, 200, torso())}${nearLeg()}${part("rider", 124, 200, helmet() + nearArm())}`)}`;
+
+// Clips: p runs 0..1 and every wave fits a whole number of times, so the loop never jumps.
+const TURN = Math.PI * 2;
+const wave = (p, times, shift = 0) => Math.sin(TURN * (p * times + shift));
+const stream = (p, laps) => Object.fromEntries(streaks.map(([, x], i) => [`streak${i + 1}`, { x: 330 - ((1 - ((x + 60) / 420) + p * (laps + i % 2)) % 1) * 420 - x, o: .75 }]));
+const cruise = p => ({
+  ...stream(p, 2), ride: { y: 5 * wave(p, 1), r: 1.5 * wave(p, 1, .2) },
+  flame: { sx: 1 + .08 * wave(p, 8), sy: 1 + .05 * wave(p, 11) }, flameCore: { sx: 1 + .12 * wave(p, 9, .3) },
+  armFar: { r: 4 * wave(p, 2) }, forearmFar: { r: 14 * wave(p, 3) }, head: { r: 3 * wave(p, 1, .1) }, shinNear: { r: 8 * wave(p, 2, .3) },
+});
+const holdOn = p => {
+  const buck = .5 + .5 * wave(p, 2), shake = wave(p, 13), lean = 4 - 9 * buck;
+  return {
+    ...stream(p, 5), ride: { x: 1.6 * shake, y: 5 * wave(p, 2, .1) + 1.4 * wave(p, 17), r: 4 * wave(p, 1) },
+    flame: { sx: 1.04 + .1 * wave(p, 9), sy: 1.08 + .08 * wave(p, 14) }, flameCore: { sx: 1 + .13 * wave(p, 11, .3) },
+    rider: { r: lean }, head: { r: -2 - 7 * buck + 2 * shake, x: -2 }, backpack: { r: -5 * buck, x: -2 * buck }, armNear: { r: -lean }, // arm cancels the lean: the hand keeps its grip
+    armFar: { r: 44 - lean }, forearmFar: { r: 30 }, finTop: { r: 2 * shake }, finBottom: { r: -2 * shake },
+  };
+};
+cruise.ms = 3200; holdOn.ms = 2000;
+
+/* ---------- poses: part -> {r: degrees, x, y, sx, sy, o: opacity}. A function is a looping clip. ---------- */
+const armsOut = (a, f) => ({ armL: { r: a }, forearmL: { r: f }, armR: { r: -a }, forearmR: { r: -f } });
+const lids = y => ({ lidL: { y }, lidR: { y } });
+const noBeam = { beam: { sx: .5, sy: 0, o: 0 } };
+const big = (s, y, art, x = 150) => `<g transform="translate(${x} ${y}) scale(${s})">${art}</g>`;
+const loop = (ms, at) => Object.assign(p => at(p * ms), { ms });
+const sketches = {
+  Cow: { draw: () => big(1.9, 225, cow(), 154), note: "Munches until something shows up in the sky.", poses: {
+    Munch: loop(60000, t => cowAt(t, 0, 0)), "Look up": loop(60000, t => cowAt(t, 1, 0)) } },
+  Chicken: { draw: () => big(3.5, 275, chicken(0), 138), note: "White, brown and golden ones. Not calm in a crisis.", poses: {
+    Peck: loop(60000, t => chickenAt(t, 0, 0)), Panic: loop(60000, t => chickenAt(t, 1, 0)) } },
+  Pond: { draw: () => big(1.75, 190, pond()), note: "Lilies, cattails, soft ripples.", poses: { Ripple: loop(60000, pondAt) } },
+  Barn: { draw: () => big(2.1, 270, barn(), 125), note: "Warm light in the loft.", poses: {
+    Closed: {}, "Doors open": { doorL: { x: -17 }, doorR: { x: 17 }, doorLight: { o: 1 } }, "Lights out": { loftLight: { o: .15 } } } },
+  Alien: { draw: alien, shadow: true, note: "Plain green guy. Takes your distractions.", poses: {
+    Stand: { ...armsOut(20, -8) },
+    "Come on!!": { mouth: { o: 0 }, mouthOpen: { o: 1 }, ...armsOut(128, 34), legL: { r: 16 }, legR: { r: -16 }, body: { y: -4 } },
+    Lean: { armL: { r: 12 }, armR: { r: -70 }, forearmR: { r: 66 }, head: { r: 9 }, body: { r: 4 }, legR: { r: -8 } },
+    "Ow, damn": { ...lids(24), mouth: { sy: -1 }, armL: { r: 30 }, forearmL: { r: -118 }, armR: { r: -30 }, forearmR: { r: 118 }, head: { r: -8, y: 3 } } } },
+  UFO: { draw: ufo, note: "Beat-up saucer, dim lights, one job.", poses: {
+    "Beam on": { ...armsOut(30, 40) },
+    "Beam off": { ...noBeam, ...armsOut(14, 0) },
+    Swoop: { ...noBeam, ship: { r: -16, y: 12 }, pilot: { r: 10 }, ...armsOut(20, 0), light1: { o: .3 }, light3: { o: .3 }, light5: { o: .3 } },
+    "Open dome": { ...noBeam, dome: { r: 58 }, pilot: { y: -10 }, ...armsOut(66, 80) } } },
+  "Astronaut on the rocket": { draw: rocketRide, note: "Off to focus, ready or not.", poses: {
+    "Hold on!": holdOn,
+    Cruise: cruise,
+    Parked: { ...Object.fromEntries(streaks.map((_, i) => [`streak${i + 1}`, { o: 0 }])), flame: { sx: 0, o: 0 }, armFar: { r: 40 }, forearmFar: { r: 30 } } } },
+};
+
+const sheet = document.getElementById("sheet");
+for (const [name, s] of Object.entries(sketches)) {
+  const fig = document.createElement("figure");
+  fig.innerHTML = `<svg viewBox="0 0 300 340" fill="none" role="img" aria-label="${name}">
+      ${s.shadow ? '<ellipse cx="150" cy="318" rx="62" ry="8" fill="#171c29"/>' : ""}${s.draw()}<g class="joints"></g></svg>
+    <figcaption><h2>${name}</h2><div>${s.note}</div><div class="poses"></div><p class="parts"></p></figcaption>`;
+  sheet.append(fig);
+
+  const svg = fig.querySelector("svg"), parts = [...svg.querySelectorAll("[data-part]")];
+  const joints = svg.querySelector(".joints");
+  for (const p of parts) {
+    const [x, y] = p.dataset.pivot.split(" ");
+    p.style.transformOrigin = `${x}px ${y}px`;
+    p.dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    p.dot.setAttribute("r", 4);
+    joints.append(p.dot);
+  }
+  const drawJoints = () => parts.forEach(p => {
+    const [x, y] = p.dataset.pivot.split(" ").map(Number);
+    const pt = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM().inverse().multiply(p.getScreenCTM()));
+    p.dot.setAttribute("cx", pt.x); p.dot.setAttribute("cy", pt.y);
+  });
+  let playing = 0;
+  const play = clip => {
+    const id = ++playing, start = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    svg.classList.toggle("live", typeof clip === "function");
+    if (typeof clip !== "function") return setPose(clip);
+    if (still) return setPose(clip(.2));
+    (function frame(now) {
+      if (id !== playing) return;
+      const t = Math.max(0, now - start) / (clip.ms ?? 1700);
+      setPose(clip(t % 1, Math.floor(t)), false);
+      drawJoints();
+      requestAnimationFrame(frame);
+    })(start);
+  };
+  const setPose = (pose, settle = true) => {
+    for (const p of parts) {
+      const { x = 0, y = 0, r = 0, sx = 1, sy = 1, o = "off" in p.dataset ? 0 : 1 } = pose[p.dataset.part] ?? {};
+      p.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sx}, ${sy})`;
+      p.style.opacity = o;
+    }
+    if (!settle) return;
+    const until = performance.now() + 500;
+    (function follow() { drawJoints(); if (performance.now() < until) requestAnimationFrame(follow); })();
+  };
+
+  const box = fig.querySelector(".poses");
+  Object.entries(s.poses).forEach(([label, pose], i) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.setAttribute("aria-pressed", i === 0);
+    b.onclick = () => { box.querySelectorAll("button").forEach(o => o.setAttribute("aria-pressed", o === b)); play(pose); };
+    box.append(b);
+  });
+  fig.querySelector(".parts").textContent = "Moves: " + [...new Set(parts.map(p => p.dataset.part))].join(", ");
+  play(Object.values(s.poses)[0]);
+}
+
+/* ---------- the farm: three random layouts ---------- */
+const fields = document.querySelector(".fields"), scare = document.getElementById("scare");
+let movers = [], stare = 0;
+const deal = () => {
+  fields.innerHTML = [0, 1, 2].map(() => `<svg viewBox="0 0 360 420" fill="none" role="img" aria-label="Farm">${farm(farmLayout())}</svg>`).join("");
+  movers = [...fields.querySelectorAll("[data-rig]")].map((root, i) => {
+    const parts = [...root.querySelectorAll("[data-part]")];
+    parts.forEach(p => { p.style.transformOrigin = p.dataset.pivot.split(" ").map(n => n + "px").join(" "); });
+    const at = root.dataset.rig.startsWith("cow") ? cowAt : root.dataset.rig.startsWith("chicken") ? chickenAt : root.dataset.rig === "pond" ? pondAt : () => ({});
+    return t => { const pose = at(t, stare, i); for (const p of parts) {
+      const { x = 0, y = 0, r = 0, sx = 1, sy = 1, o = "off" in p.dataset ? 0 : 1 } = pose[p.dataset.part] ?? {};
+      p.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${sx}, ${sy})`; p.style.opacity = o;
+    } };
+  });
+};
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+(function tick(now) {
+  const goal = scare.getAttribute("aria-pressed") === "true" ? 1 : 0;
+  stare = calm.matches ? goal : stare + (goal - stare) * .12;
+  movers.forEach(move => move(calm.matches ? 800 : now));
+  requestAnimationFrame(tick);
+})(0);
+deal();
+document.getElementById("shuffle").onclick = deal;
+scare.onclick = () => scare.setAttribute("aria-pressed", scare.getAttribute("aria-pressed") !== "true");
+
+const jointsBtn = document.getElementById("joints");
+jointsBtn.onclick = () => {
+  const on = jointsBtn.getAttribute("aria-pressed") !== "true";
+  jointsBtn.setAttribute("aria-pressed", on);
+  document.querySelectorAll("#sheet svg").forEach(s => s.classList.toggle("show-joints", on));
+};
+</script>
+</body>
+</html>

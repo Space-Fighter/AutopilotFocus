@@ -1,0 +1,55 @@
+:root {
+  color-scheme: dark;
+  --panel: #1b2130;
+  --text: #f4f6fb;
+  --alien: #6abf2c;
+  --alien-bright: #7fd13f;
+  --on-alien: #14290c;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  background: var(--panel);
+  color: var(--text);
+  font: 500 16px/1.4 system-ui, "Segoe UI", sans-serif;
+}
+
+main { display: grid; gap: 16px; justify-items: stretch; align-content: center; min-height: 100%; padding: 24px 16px; }
+
+.logo { width: 112px; justify-self: center; }
+
+p { margin: 0; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+
+button {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: var(--alien);
+  color: var(--on-alien);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition-property: background-color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+button[aria-disabled="true"] { opacity: .55; cursor: default; }
+button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+
+.quiet { background: transparent; border-color: #7a8494; color: var(--text); }
+
+@media (hover: hover) {
+  button:not([aria-disabled="true"]):hover { background: var(--alien-bright); }
+  button.quiet:not([aria-disabled="true"]):hover { background: #2b3448; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button { transition-property: background-color, opacity, scale; }
+  button:not([aria-disabled="true"]):active { scale: .96; }
+}

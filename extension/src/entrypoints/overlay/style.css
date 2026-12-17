@@ -1,0 +1,36 @@
+/* Transparent: the blurred web page shows through. Keep color-scheme the same as the frame in blocking.ts. */
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+
+body { color: #f4f6fb; font: 500 17px/1.4 system-ui, "Segoe UI", sans-serif; }
+
+.stage { position: fixed; inset: 0; width: 100%; height: 100%; transition: opacity 180ms ease-out; }
+
+/* Sits inside the circle the rocket and UFO fly. */
+.message { position: fixed; inset: 0; display: grid; place-items: center; }
+.card { width: min(40vmin, 340px); text-align: center; animation: appear 400ms ease-out both; }
+@keyframes appear { from { opacity: 0; } }
+
+h1 { margin: 0; font-size: clamp(18px, 3.6vmin, 30px); line-height: 1.2; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; }
+p { margin: 8px 0 20px; }
+
+button {
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: #6abf2c;
+  color: #14290c;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease-out;
+}
+button:focus-visible { outline: 3px solid #f4f6fb; outline-offset: 3px; }
+@media (hover: hover) { button:hover { background: #7fd13f; } }
+@media (prefers-reduced-motion: no-preference) {
+  button { transition-property: background-color, scale; }
+  button:active { scale: .96; }
+}
