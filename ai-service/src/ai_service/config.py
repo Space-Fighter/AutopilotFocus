@@ -13,17 +13,11 @@ SERVICE_ROOT = Path(__file__).resolve().parents[2]
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=SERVICE_ROOT / ".env", extra="ignore")
 
-    embedding_model: str = "BAAI/bge-small-en-v1.5"
-    # Similarity at or above this -> "related"; at or below unrelated_threshold -> "unrelated";
-    # anything between is "unclear" and goes to the LLM judge.
-    related_threshold: float = 0.75
-    unrelated_threshold: float = 0.55
+    embedding_model: str = "BAAI/bge-small-en-v1.5"  # compares reasons (reasons.py); also the notebook
     llm_timeout_s: float = 20.0
     providers_file: Path = SERVICE_ROOT / "providers.toml"
     # Postgres (docker-compose.yml at the repo root). "+psycopg" picks the psycopg 3 driver.
     database_url: str = "postgresql+psycopg://autopilot:devpass@localhost:5432/autopilot"
-    # Summary cache: reuse a stored summary when a page vector is at least this similar.
-    cache_similarity_threshold: float = 0.95
 
 
 class ProviderConfig(BaseModel):

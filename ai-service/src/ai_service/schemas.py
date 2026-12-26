@@ -1,9 +1,8 @@
 """Data shapes that flow through the pipeline.
 
-PageData  (from the extension's content script)
-   -> ContentFacts  (what the page IS; shareable across users)
-   -> MatchResult   (how close it is to this user's goal)
-   -> Verdict       (allow or block, and why)
+PageData  (from the extension) -> Verdict (allow or block, and why)
+
+ContentFacts is used by describer.py, which the detection notebook still uses.
 """
 
 from typing import Literal
@@ -30,13 +29,6 @@ class PageData(BaseModel):
     youtube: YouTubeData | None = None
 
 
-class Goal(BaseModel):
-    """What the user is trying to do right now, plus their onboarding profile."""
-
-    text: str
-    profile: str = ""
-
-
 ContentKind = Literal["educational", "entertainment", "news", "tool", "social", "other"]
 
 
@@ -48,20 +40,11 @@ class ContentFacts(BaseModel):
     kind: ContentKind
 
 
-MatchBand = Literal["related", "unrelated", "unclear"]
-
-
-class MatchResult(BaseModel):
-    similarity: float
-    band: MatchBand
-
-
 class Verdict(BaseModel):
     decision: Literal["allow", "block"]
     reason: str
     # Which step made the call:
-    #   embedding  decided by the embedding match (related / unrelated)
-    #   llm        unclear score, decided by the LLM judge
+    #   llm        an LLM just decided (detector.detect)
+    #   cache      an LLM decided earlier; reused from Postgres (verdict_cache)
     #   fallback   no LLM provider answered, so the page is allowed and rechecked later
-    source: Literal["embedding", "llm", "fallback"]
-    similarity: float | None = None  # None when no goal match ran (e.g. fallback)
+    source: Literal["llm", "cache", "fallback"]

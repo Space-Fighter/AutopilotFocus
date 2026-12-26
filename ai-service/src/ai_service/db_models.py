@@ -3,11 +3,13 @@
 To change a table: add a migration in db/migrations/, apply it, then rerun the script.
 """
 
+from typing import Optional
 import datetime
+import uuid
 
 from pgvector.sqlalchemy.vector import VECTOR
-from sqlalchemy import BigInteger, Column, DateTime, Identity, PrimaryKeyConstraint, Text, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import BigInteger, CheckConstraint, Column, DateTime, Identity, Index, Integer, PrimaryKeyConstraint, Text, UniqueConstraint, Uuid, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlmodel import Field, SQLModel
 
 class ContentFacts(SQLModel, table=True):
@@ -25,3 +27,41 @@ class ContentFacts(SQLModel, table=True):
     page_vec: object = Field(sa_column=Column('page_vec', VECTOR(384), nullable=False))
     summary_vec: object = Field(sa_column=Column('summary_vec', VECTOR(384), nullable=False))
     created_at: datetime.datetime = Field(sa_column=Column('created_at', DateTime(True), nullable=False, server_default=text('now()')))
+
+
+class PageVerdicts(SQLModel, table=True):
+    __tablename__ = 'page_verdicts'
+    __table_args__ = (
+        CheckConstraint("decision = ANY (ARRAY['allow'::text, 'block'::text])", name='page_verdicts_decision_check'),
+        CheckConstraint('wrong_reports >= 0', name='page_verdicts_wrong_reports_check'),
+        PrimaryKeyConstraint('id', name='page_verdicts_pkey'),
+        UniqueConstraint('content_key', 'goals', name='page_verdicts_content_key_goals_key')
+    )
+
+    id: int = Field(sa_column=Column('id', BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True))
+    content_key: str = Field(sa_column=Column('content_key', Text, nullable=False))
+    decision: str = Field(sa_column=Column('decision', Text, nullable=False))
+    reason: str = Field(sa_column=Column('reason', Text, nullable=False))
+    page: object = Field(sa_column=Column('page', JSONB, nullable=False))
+    created_at: datetime.datetime = Field(sa_column=Column('created_at', DateTime(True), nullable=False, server_default=text('now()')))
+    wrong_reports: int = Field(sa_column=Column('wrong_reports', Integer, nullable=False, server_default=text('0')))
+    goals: Optional[list[str]] = Field(default=None, sa_column=Column('goals', ARRAY(Text())))
+
+
+class UserVerdicts(SQLModel, table=True):
+    __tablename__ = 'user_verdicts'
+    __table_args__ = (
+        CheckConstraint("decision = ANY (ARRAY['allow'::text, 'block'::text])", name='user_verdicts_decision_check'),
+        PrimaryKeyConstraint('id', name='user_verdicts_pkey'),
+        UniqueConstraint('install_id', 'content_key', 'goals', name='user_verdicts_install_id_content_key_goals_key'),
+        Index('user_verdicts_content_key_idx', 'content_key')
+    )
+
+    id: int = Field(sa_column=Column('id', BigInteger, Identity(always=True, start=1, increment=1, minvalue=1, maxvalue=9223372036854775807, cycle=False, cache=1), primary_key=True, autoincrement=True))
+    install_id: uuid.UUID = Field(sa_column=Column('install_id', Uuid, nullable=False))
+    content_key: str = Field(sa_column=Column('content_key', Text, nullable=False))
+    decision: str = Field(sa_column=Column('decision', Text, nullable=False))
+    created_at: datetime.datetime = Field(sa_column=Column('created_at', DateTime(True), nullable=False, server_default=text('now()')))
+    updated_at: datetime.datetime = Field(sa_column=Column('updated_at', DateTime(True), nullable=False, server_default=text('now()')))
+    reason: str = Field(sa_column=Column('reason', Text, nullable=False))
+    goals: Optional[list[str]] = Field(default=None, sa_column=Column('goals', ARRAY(Text())))

@@ -1,29 +1,26 @@
-"""Ties the steps together: facts (cache or LLM) -> match -> (judge if unclear) -> verdict.
+"""The whole check for one page: cache -> LLM -> save.
 
-  summary (cache: exact key -> FAISS -> else LLM) -> embedding match vs goal
-      -> related: allow / unrelated: block / unclear: LLM judge
+  page -> seen before? (Postgres)  yes -> saved verdict
+                                   no  -> detect() asks the LLM -> save -> verdict
+  every LLM failed -> allow, and don't save, so the page is checked again next time
 
-MVP assumes an LLM is available. If every provider fails, the page is allowed and
-rechecked later. (A no-LLM "basic mode" is designed and parked: board frame 15,
-.plans/architecture/future/basic-mode/.)
-
-Board: MVP frame 4; full board frames 5 and 14.
+Board: MVP frame 4 "Python AI service".
 """
 
 import logging
 
 from pydantic import ValidationError
 
-from .facts_cache import get_facts
-from .judge import judge
+from .detector import detect
 from .llm import AllProvidersExhausted
-from .matcher import match
-from .schemas import Goal, PageData, Verdict
+from .page_identity import content_key
+from .schemas import PageData, Verdict
 from .services import Services
+from .verdict_cache import get_cached, save
 
 log = logging.getLogger(__name__)
 
-# Spec §5.7, last step: when the AI can't answer, allow the page and recheck later.
+# When the AI can't answer, allow the page and recheck it next time.
 RECHECK = Verdict(
     decision="allow",
     reason="Couldn't check this page right now. It will be rechecked.",
@@ -31,26 +28,23 @@ RECHECK = Verdict(
 )
 
 
-def classify(page: PageData, goal: Goal, s: Services) -> Verdict:
-    """Return allow/block for this page against this goal."""
+def classify(page: PageData, s: Services, goals: list[str] | None = None) -> Verdict:
+    """Return allow or block for this page, asking the LLM only if nobody has checked it before.
+    goals is None in the MVP. It is part of the lookup, because the same page can be a distraction
+    for one goal and useful for another.
+    """
+    key = content_key(page)  # one name per page, so every link to the same video finds the same row
+    cached = get_cached(s.engine, key, goals)
+    if cached:
+        return cached
+
     try:
-        facts, facts_vec = get_facts(page, s.llm, s.embedder, s.index, s.engine, s.settings)
-    except (AllProvidersExhausted, ValidationError) as e:
-        log.warning("Describer failed, allowing page: %s", e)
+        verdict = detect(page, s.llm)
+    except (AllProvidersExhausted, ValidationError) as error:
+        # No usable answer. A blocker that blocks when it is broken locks people out of their work, so
+        # the page is allowed. It isn't saved, so the next visit asks the LLM again.
+        log.warning("Couldn't check %s: %s", key, error)
         return RECHECK
 
-    # Cheap first pass: local embeddings, no LLM call.
-    result = match(facts_vec, s.goal_vectors.get(goal), s.settings)
-    if result.band == "related":
-        return Verdict(decision="allow", reason=f"Fits your goal: {facts.summary}.",
-                       source="embedding", similarity=result.similarity)
-    if result.band == "unrelated":
-        return Verdict(decision="block", reason=f"Not part of your goal: {facts.summary}.",
-                       source="embedding", similarity=result.similarity)
-
-    # Only the unclear band pays for an LLM judge call.
-    try:
-        return judge(facts, goal, result.similarity, s.llm)
-    except (AllProvidersExhausted, ValidationError) as e:
-        log.warning("Judge failed, allowing page: %s", e)
-        return RECHECK
+    save(s.engine, key, goals, page, verdict)
+    return verdict

@@ -10,6 +10,15 @@ import (
 	pgvector "github.com/pgvector/pgvector-go"
 )
 
+type AllVerdict struct {
+	ContentKey string             `json:"content_key"`
+	Goals      []string           `json:"goals"`
+	Decision   string             `json:"decision"`
+	DecidedBy  string             `json:"decided_by"`
+	InstallID  uuid.NullUUID      `json:"install_id"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+}
+
 type Appeal struct {
 	ID        uuid.UUID          `json:"id"`
 	VerdictID uuid.UUID          `json:"verdict_id"`
@@ -39,6 +48,19 @@ type DailyStat struct {
 	ConvinceWins int32       `json:"convince_wins"`
 }
 
+type Disagreement struct {
+	Title        interface{}        `json:"title"`
+	LlmDecision  string             `json:"llm_decision"`
+	LlmReason    string             `json:"llm_reason"`
+	UserDecision string             `json:"user_decision"`
+	UserReason   string             `json:"user_reason"`
+	WrongReports int32              `json:"wrong_reports"`
+	ContentKey   string             `json:"content_key"`
+	Goals        []string           `json:"goals"`
+	InstallID    uuid.UUID          `json:"install_id"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Goal struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`
@@ -47,6 +69,17 @@ type Goal struct {
 	Kind      string             `json:"kind"`
 	Status    string             `json:"status"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type PageVerdict struct {
+	ID           int64              `json:"id"`
+	ContentKey   string             `json:"content_key"`
+	Goals        []string           `json:"goals"`
+	Decision     string             `json:"decision"`
+	Reason       string             `json:"reason"`
+	Page         []byte             `json:"page"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	WrongReports int32              `json:"wrong_reports"`
 }
 
 type Session struct {
@@ -67,6 +100,17 @@ type User struct {
 	Profile      []byte             `json:"profile"`
 	FocusHours   []byte             `json:"focus_hours"`
 	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
+type UserVerdict struct {
+	ID         int64              `json:"id"`
+	InstallID  uuid.UUID          `json:"install_id"`
+	ContentKey string             `json:"content_key"`
+	Goals      []string           `json:"goals"`
+	Decision   string             `json:"decision"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	Reason     string             `json:"reason"`
 }
 
 type Verdict struct {

@@ -3,17 +3,33 @@
 # All of these speak the OpenAI-compatible chat API, so one client works for every provider.
 # Model names change often: check each provider's current model list.
 
+# Free tier (Google may use the data to improve its products). Limits: see AI Studio dashboard.
+[[provider]]
+name = "gemini"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+model = "gemini-3.5-flash-lite"  # thinking "minimal" by default: fewest tokens new projects can use
+api_key_env = "GEMINI_API_KEY"
+
+# One-time $5 trial credit, expires 30 days after activation (no free tier).
+[[provider]]
+name = "cerebras"
+base_url = "https://api.cerebras.ai/v1"
+model = "gpt-oss-120b"
+api_key_env = "CEREBRAS_API_KEY"
+
+# Free tier: 100 requests/day per model since Dec 2026. Backup; can move to pay-as-you-go.
 [[provider]]
 name = "groq"
 base_url = "https://api.groq.com/openai/v1"
 model = "openai/gpt-oss-20b"
 api_key_env = "GROQ_API_KEY"
 
+# Same Groq key, separate free limit (100 requests/day per model).
 [[provider]]
-name = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
-model = "gemini-2.5-flash"
-api_key_env = "GEMINI_API_KEY"
+name = "groq-120b"
+base_url = "https://api.groq.com/openai/v1"
+model = "openai/gpt-oss-120b"
+api_key_env = "GROQ_API_KEY"
 
 # Paid, so it goes last: only used when the free tiers above are exhausted or have no key.
 [[provider]]

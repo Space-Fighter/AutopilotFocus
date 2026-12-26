@@ -9,7 +9,9 @@ clash with the pydantic `ContentFacts` in schemas.py.
 """
 
 from .db_models import ContentFacts as ContentFactsRow
+from .db_models import PageVerdicts as PageVerdictRow
+from .db_models import UserVerdicts as UserVerdictRow
 
 EMBEDDING_DIM = 384  # bge-small-en-v1.5; must match vector(384) in the migrations
 
-__all__ = ["ContentFactsRow", "EMBEDDING_DIM"]
+__all__ = ["ContentFactsRow", "PageVerdictRow", "UserVerdictRow", "EMBEDDING_DIM"]

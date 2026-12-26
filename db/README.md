@@ -64,3 +64,7 @@ cd api && MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W)/..:/src" -w /src/api 
 |---|---|
 | `001_content_facts.sql` | pgvector extension, `content_facts` (shared summary cache) |
 | `002_core_tables.sql` | `users`, `goals`, `sessions`, `verdicts`, `appeals`, `daily_stats` |
+| `003_page_verdicts.sql` | `page_verdicts` (shared block/allow cache, MVP) |
+| `004_user_verdicts.sql` | `user_verdicts` (each user's own verdicts) + view `all_verdicts` (every verdict with `decided_by`) |
+| `005_user_reasons.sql` | `user_verdicts.reason` (why the user disagrees) and `page_verdicts.wrong_reports` (how many users did) |
+| `006_disagreements.sql` | view `disagreements` (the LLM's reason next to the user's); drops `user_verdicts.llm_decision`, always the opposite of `decision` |

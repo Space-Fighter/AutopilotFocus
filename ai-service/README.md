@@ -1,12 +1,11 @@
 # AutopilotFocus AI service (Python)
 
-Judges whether a page serves the user's current goal. Board frame 3 (orange box) and the
-bottom half of frame 5.
+Decides whether a page is a distraction for a student or office worker: block or allow, and why.
+General purpose, no goals. Board: MVP frame 4.
 
 ```
-PageData --describe_content--> ContentFacts --match--> related / unrelated / unclear
-                                                            |                  |
-                                                         Verdict      judge (LLM) -> Verdict
+POST /v1/verdict {page} -> seen before? (Postgres page_verdicts) -> yes: saved verdict
+                                                                 -> no: LLM decides -> save -> verdict
 ```
 
 ## Setup
@@ -16,30 +15,22 @@ uv sync
 cp .env.example .env   # then add at least one API key
 ```
 
-## Functions to write, in order
+## Files
 
-| # | File | Function | Concept |
-|---|------|----------|---------|
-| 1 | `embedder.py` | `embed`, `cosine` | Embeddings and similarity |
-| 2 | `matcher.py` | `facts_text`, `goal_text`, `match` | Thresholds: the cheap first pass |
-| 3 | `llm.py` | `ProviderChain.complete_json` | Calling an LLM, JSON output, fallback chain |
-| 4 | `describer.py` | prompt, `build_describe_prompt`, `describe_content` | Prompting for structured output |
-| 5 | `judge.py` | prompt, `judge` | LLM as a judge |
-| 6 | `pipeline.py` | `classify` | Workflow: code decides the steps |
-| 7 | `page_identity.py` | `content_key` | Exact identity of a page (cache key) |
-| 8 | `summary_index.py` | `SummaryIndex.add`, `search` | FAISS: vector search with your own IDs |
-| 9 | `facts_cache.py` | `get_facts` | Cache-aside: exact key → FAISS → LLM → save |
-| 10 | `matcher.py` | `GoalVectors.get` | Memoizing: embed a goal once |
+| File | What it does |
+|------|--------------|
+| `pipeline.py` | `classify`: cache, then the LLM, then save. If no LLM answers, the page is allowed and checked again next time |
+| `detector.py` | The prompt, the parts of the page the LLM sees, and the check of its answer |
+| `llm.py` | The provider chain: when one is out of quota, out of credit or down, the next one answers |
+| `verdict_cache.py` | Reads and writes verdicts and user reports in Postgres |
+| `reasons.py` | `is_generic`: refuses empty reasons by comparing embeddings |
+| `page_identity.py` | One name per page, so every link to it shares one verdict |
 
-Needs Postgres for the cache: from the repo root, `docker compose up -d`, then run the
-migrations (see `db/README.md`).
+Needs Postgres: from the repo root `docker compose up -d`, then `./scripts/db-update.sh`.
 
 ## Run
 
 ```bash
 uv run python eval/run_eval.py                    # Step 0: accuracy test
-uv run uvicorn ai_service.api:app --port 8001     # Step 1: HTTP service for the Go API
+uv run uvicorn ai_service.api:app --port 8080     # the service the extension calls
 ```
-
-Not built yet (later steps): content-facts cache, FAISS / pgvector, appeal and Convince Me judges,
-topic signals for Smart Focus.
