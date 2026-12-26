@@ -1,34 +1,38 @@
-# v1 MVP board
+# MVP board
 
-The smallest AutopilotFocus a student can use: a **blocking On/Off switch**. Turning it On asks
-for a **goal**; while On, pages that don't fit the goal are blocked, with one **"I wasn't distracted"** button.
+A general-purpose distraction blocker, with no goals. The extension reads the page you open. The Python service sends the page's
+**critical parts** to an LLM, which answers **block or allow** and gives a reason. Cat videos, gaming and gossip are blocked.
+Study, work and tools are allowed. Verdicts are saved in Postgres, so each page costs at most one LLM call.
 
 - **Board:** [autopilot-focus-mvp.excalidraw](autopilot-focus-mvp.excalidraw)
-- **Previews:** [previews/](previews/)
-- **Source:** [diagrams.py](diagrams.py). Regenerate with `python .plans/architecture/mvp/diagrams.py`.
+- **Source:** [diagrams.py](diagrams.py). Regenerate it with `python .plans/architecture/mvp/diagrams.py`.
 
 | # | Frame |
 |---|---|
 | 1 | MVP — system overview |
 | 2 | MVP — Chrome extension |
 | 3 | MVP — one page, start to finish |
-| 4 | MVP — Python AI service (built) |
-| 5 | MVP — goal handling |
+| 4 | MVP — Python AI service (#11–#17 = function numbers) |
+| 5 | MVP — what the LLM sees |
 | 6 | MVP — build order |
+| 7 | MVP — database tables (Postgres) |
+| 8 | MVP — the user disagrees with the LLM (#18–#20) |
+| 9 | MVP — cache setup: user's choice → local cache (proposed) → Postgres → LLM |
 
 ## In the MVP
 
-- **Extension:** popup with an On/Off switch (On asks "What are you working on?"; the goal can be
-  edited any time); state kept in chrome.storage, so it survives browser restarts. URL watcher;
-  sensitive-page filter; page extractor (+ YouTube fields); block overlay with reason and goal;
-  appeal = allow this exact page until blocking is turned Off. No timer.
-- **Go API:** `POST /v1/verdict`, forwarding to Python. Sign-in + Postgres come at the end of v1.
-- **Python AI service:** already built: LLM summary → embedding match → LLM judge for unclear pages.
-  If no LLM answers, the page is allowed and rechecked later.
+- **Extension** (built). The side panel has an auto-check switch, "Check this page", "This is a distraction"
+  (blocks the page), "Block all of <site>", "Unblock" (needs a genuine reason) and "Undo". The user's choices are kept and
+  applied on every visit. Private pages are never sent. A blocked page gets the alien abduction
+  animation, then a blur with the reason.
+- **Python AI service** (`ai-service/`, port 8080). The extension calls it directly with `POST /v1/verdict {page}`.
+  It works in three steps: cache (Postgres `page_verdicts`), then the LLM (Gemini 3.5 Flash-Lite → Cerebras → Groq), then save.
+  If no LLM answers, the page is allowed and checked again next time.
+- **Reports.** When a user disagrees with the LLM, `POST /v1/reports` saves their answer and reason and counts it on the page.
+  Generic reasons are refused. `POST /v1/reports/undo` deletes it again.
 
-## Parked (designs kept)
+## Parked
 
-Focus modes (Timed, Continuous, Cycles), Smart Focus, Convince Me, dot challenge, feed cleanup, analytics, music,
-goal lists and goal checks, closest-case search, floating prompt, FAISS, pgvector,
-basic mode (no-LLM fallback, code saved in [../future/basic-mode/](../future/basic-mode/)).
-The full design is in [../diagrams.py](../diagrams.py) and the specs in `.plans/`.
+Goals, the Go API, the FAISS summary cache and the goal matcher are in [../future/goal-faiss-pipeline/](../future/goal-faiss-pipeline/).
+Distillation, a classifier trained on the saved verdicts, is in [../future/distillation/](../future/distillation/).
+Sign-in, appeals and stats come later. The full design is in [../diagrams.py](../diagrams.py).

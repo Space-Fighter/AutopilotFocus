@@ -7,6 +7,49 @@ Legend: **Decided** = chosen by the product owner. **Proposed** = Claude's sugge
 
 ---
 
+## 0. MVP rules (Decided 2026-12-18) — these override older sections where they conflict
+
+The MVP is a general-purpose distraction blocker with no goals. The LLM reads the critical parts of a page and
+answers block or allow (board: `.plans/architecture/mvp/`). These rules apply to everything built for it:
+
+1. **The user's verdict is final, not the LLM's.** It wins on every visit until they undo it.
+   - **Unblocking needs a genuine reason, with no skip,** or people would just click past a block. The page stays blocked
+     until the reason is accepted. Generic reasons ("idk", "just because") are refused by comparing embeddings.
+   - "This is a distraction" blocks only the open page, at once. A separate button blocks the whole site.
+   - Each disagreement is saved with its reason and counted on the page (`page_verdicts.wrong_reports`), once per user.
+     Later, an AI agent or a person reads the reasons to decide which ones to train on.
+   - **Undo** needs no reason: the LLM was right. It deletes the user's record and lowers the count.
+   - The LLM never re-blocks a page the user unblocked, and never unblocks a site the user blocked.
+   - When the user disagrees with the LLM, the user's answer is saved as the label for that page. For training data,
+     user feedback outranks LLM labels (see `future/distillation/`).
+   - **Every verdict records who decided it:** `user` (the user marked it distracting or not distracting), `llm`,
+     `default_list` or `navigation`. User verdicts are kept apart from LLM ones, so you can always tell them apart
+     and count how often users disagree with the LLM.
+   - A user's verdict is final **for that user**. One person's "Unblock" doesn't change the shared verdict for
+     everyone, so user verdicts have their own table, `user_verdicts`. The shared `page_verdicts` table only counts them.
+2. **Never block navigation pages.** Found while testing in the notebook: the LLM blocked the YouTube home page, so
+   the user couldn't search for a lecture.
+   - Home pages and search pages are always allowed, such as `youtube.com/`, `youtube.com/results` and Google search.
+   - Only content pages (a video, a post, an article) are judged.
+   - Hiding YouTube's home feed is feed cleanup (§6), not blocking.
+3. **Some sites are blocked by default, with no LLM call.** Examples: Instagram, Snapchat, .io game sites.
+   - The list is short and kept by hand. Add to it as obvious cases come up.
+   - Don't block every `.io` domain: `github.io` and many docs and tools sites use it. List the game sites by name.
+
+4. **Every stored verdict keeps the goals it was judged against:** a list of strings, NULL (none) in the MVP.
+   - The MVP has no goals. Goal-based allow/block comes later, and the classifier we train must know whether a
+     label was decided with or without goals, and with which ones.
+   - The request takes `goals` (default none). Both verdict tables have a `goals text[]` column, and the cache
+     key is page + goals, so the same page can have different verdicts under different goals.
+
+**Order of checks for each page:** the user's own rules → the default block list → always allow navigation pages →
+private-page filter → cache → LLM.
+
+**Proposed:** keep the default block list and the navigation-page list in the extension. Those pages are then
+decided instantly and never sent anywhere. The service applies the same order as a safety net.
+
+---
+
 ## 1. Problem and core idea
 
 Existing distraction blockers need a manual list of URLs, and they block whole sites. That fails in two ways:
