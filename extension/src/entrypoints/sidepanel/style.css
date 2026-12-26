@@ -42,6 +42,29 @@ button {
 button[aria-disabled="true"] { opacity: .55; cursor: default; }
 button:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 
+.reason { margin-top: 4px; color: #b4bccb; font-size: 14px; }
+
+label { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; cursor: pointer; }
+input { width: 20px; height: 20px; margin: 0; accent-color: var(--alien); cursor: pointer; }
+input:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+
+form { display: grid; gap: 8px; }
+form label { justify-content: start; min-height: 0; cursor: default; }
+textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #7a8494;
+  border-radius: 12px;
+  background: #131826;
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+textarea::placeholder { color: #98a2b5; }
+textarea:focus-visible { outline: 3px solid var(--text); outline-offset: 1px; }
+.problem { color: #ffb4a8; font-size: 14px; text-align: start; }
+.problem:empty { display: none; }
+
 .quiet { background: transparent; border-color: #7a8494; color: var(--text); }
 
 @media (hover: hover) {

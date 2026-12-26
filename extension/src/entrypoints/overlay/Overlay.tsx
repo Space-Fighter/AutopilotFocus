@@ -7,6 +7,7 @@ import { Stage } from "./Stage";
 const params = new URLSearchParams(location.search);
 const site = siteOf(params.get("page") ?? undefined);
 const animate = params.has("animate");
+const reason = params.get("reason");
 
 export function Overlay() {
   const [blocked, setBlocked] = useState(!animate);
@@ -16,8 +17,8 @@ export function Overlay() {
       <div className="message" role="status">
         {blocked && (
           <div className="card">
-            <h1>{site?.name ?? "This site"} got abducted</h1>
-            <p>Back to focus.</p>
+            <h1>{reason !== null ? "This page" : site?.name ?? "This site"} got abducted</h1>
+            {reason !== "" && <p>{reason ?? "Back to focus."}</p>}
             <button type="button" onClick={closeTab}>Close this tab</button>
           </div>
         )}

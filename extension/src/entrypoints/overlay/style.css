@@ -13,8 +13,11 @@ body { color: #f4f6fb; font: 500 17px/1.4 system-ui, "Segoe UI", sans-serif; }
 @keyframes appear { from { opacity: 0; } }
 
 h1 { margin: 0; font-size: clamp(18px, 3.6vmin, 30px); line-height: 1.2; font-weight: 800; text-wrap: balance; overflow-wrap: anywhere; }
-p { margin: 8px 0 20px; }
+p { margin: 8px 0 20px; overflow-wrap: anywhere; }
+/* The LLM's reason can be long; keep it inside the circle. */
+.card p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 
+h1 + button { margin-top: 20px; }
 button {
   min-height: 48px;
   padding: 0 22px;

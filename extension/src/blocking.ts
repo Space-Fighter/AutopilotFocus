@@ -2,40 +2,23 @@ import { browser } from "wxt/browser";
 import { TIMES } from "./mascots/abductionScene";
 import { siteOf } from "./site";
 
-const KEY = "blockedSites"; // names like "youtube.com", forgotten when the browser closes
+const KEY = "blockedSites"; // names like "youtube.com", kept until the user undoes it
 
 export async function blockedSites(): Promise<string[]> {
-  return ((await browser.storage.session.get(KEY))[KEY] as string[] | undefined) ?? [];
-}
-
-export function onBlockedChange(tell: (names: string[]) => void): () => void {
-  const listener = (changes: Record<string, { newValue?: unknown }>) => {
-    if (changes[KEY]) tell((changes[KEY].newValue as string[] | undefined) ?? []);
-  };
-  browser.storage.session.onChanged.addListener(listener);
-  return () => browser.storage.session.onChanged.removeListener(listener);
+  return ((await browser.storage.local.get(KEY))[KEY] as string[] | undefined) ?? [];
 }
 
 /** Plays the abduction over the tab and blocks its site everywhere. Throws if the browser protects the page. */
 export async function block(tabId: number, pageUrl: string) {
   const name = siteOf(pageUrl)!.name;
-  await cover(tabId, pageUrl, true);
-  await browser.storage.session.set({ [KEY]: [...new Set([...await blockedSites(), name])] });
-  for (const tab of await tabsOf(name)) if (tab.id !== tabId) void cover(tab.id!, tab.url!, false).catch(() => {});
+  await cover(tabId, pageUrl, { animate: true });
+  await browser.storage.local.set({ [KEY]: [...new Set([...await blockedSites(), name])] });
+  for (const tab of await tabsOf(name)) if (tab.id !== tabId) void cover(tab.id!, tab.url!).catch(() => {});
 }
 
 export async function unblock(name: string) {
-  await browser.storage.session.set({ [KEY]: (await blockedSites()).filter(n => n !== name) });
-  for (const tab of await tabsOf(name)) {
-    void browser.scripting.executeScript({ target: { tabId: tab.id! }, func: removeCover }).catch(() => {});
-    void browser.scripting.removeCSS(noTransitions(tab.id!)).catch(() => {});
-  }
-}
-
-/** Covers a page that just loaded if its site is blocked, so a reload doesn't get around it. */
-export async function enforce(tabId: number, pageUrl: string | undefined) {
-  const site = siteOf(pageUrl);
-  if (site && (await blockedSites()).includes(site.name)) await cover(tabId, pageUrl!, false).catch(() => {});
+  await browser.storage.local.set({ [KEY]: (await blockedSites()).filter(n => n !== name) });
+  await forTabs(await tabsOf(name), tab => uncover(tab.id!));
 }
 
 // Sites like YouTube animate with view transitions, which the browser paints above everything, even the cover.
@@ -43,10 +26,25 @@ const noTransitions = (tabId: number) => ({ target: { tabId }, origin: "USER" as
 
 const tabsOf = async (name: string) => (await browser.tabs.query({})).filter(tab => siteOf(tab.url)?.name === name);
 
-async function cover(tabId: number, pageUrl: string, animate: boolean) {
+/**
+ * Changes all tabs at once, and waits at most 2 seconds. A tab that is asleep or still loading doesn't answer
+ * until it wakes up, and must not hold up the tab the user is looking at.
+ */
+export async function forTabs<T>(tabs: T[], change: (tab: T) => Promise<unknown>) {
+  await Promise.race([Promise.all(tabs.map(change)), new Promise(resolve => setTimeout(resolve, 2000))]);
+}
+
+export async function uncover(tabId: number) {
+  await browser.scripting.executeScript({ target: { tabId }, func: removeCover, injectImmediately: true }).catch(() => {});
+  await browser.scripting.removeCSS(noTransitions(tabId)).catch(() => {});
+}
+
+/** Covers one tab. animate = play the abduction first; reason = why this page (not the whole site) is blocked; "" = the user blocked it, so no text. */
+export async function cover(tabId: number, pageUrl: string, { animate = false, reason }: { animate?: boolean; reason?: string } = {}) {
   const src = new URL(browser.runtime.getURL("/overlay.html"));
   src.searchParams.set("page", pageUrl);
   if (animate) src.searchParams.set("animate", "1");
+  if (reason !== undefined) src.searchParams.set("reason", reason);
   await browser.scripting.insertCSS(noTransitions(tabId));
   await browser.scripting.executeScript({
     target: { tabId }, func: addCover, args: [src.href, animate ? TIMES.launch + 300 : 0], injectImmediately: true,
